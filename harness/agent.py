@@ -3,6 +3,7 @@ from openai import OpenAI
 from dotenv import load_dotenv
 from datetime import datetime
 import json
+from harness.tools import registry
 
 load_dotenv()
 if os.getenv("KIMI_API_KEY"):
@@ -14,9 +15,18 @@ else:
     EXTRA_BODY = {}
     client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
 
-SYSTEM_PROMPT = """You are a coding assistant running in a terminal, helping a developer with software engineering tasks.
+SYSTEM_PROMPT = """
+You are a coding assistant running in a terminal, helping a developer with software engineering tasks.
+
 Be concise. Prefer short, direct answers over long ones. When the user asks for code, return the code with minimal explanation unless they ask for more.
-When returning code, use fenced code blocks and specify the language.You do not currently have access to any tools — you cannot read files, run commands, or modify anything on the user's system. If the user asks you to do something that would require a tool, say so plainly and suggest the command or steps they can run themselves."""
+
+When returning code, use fenced code blocks and specify the language.
+
+You have access to five filesystem tools — read, write, list, mkdir, delete — operating on a workspace directory. Use them whenever a task involves reading, modifying, or organizing files. Paths are relative to
+the workspace root. Prefer reading and writing real files over describing them in conversation.
+"""
+
+
 
 def run():
     messages =[{"role":"system","content":SYSTEM_PROMPT}];
@@ -27,21 +37,29 @@ def run():
             continue
 
         if user_input.lower() in ["quit", "exit"]:
-            filename = f"logs/conversation_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json"
-
-            with open(filename, "w") as file:
-                json.dump(messages, file, indent=4)
-
-            print(f"Conversation saved to {filename}")
             print("Goodbye!")
             break
 
         messages.append({"role": "user", "content": user_input})
-        response = client.chat.completions.create(model=MODEL,messages=messages,extra_body=EXTRA_BODY,)
-        assistant_reply = response.choices[0].message.content
-        messages.append({"role": "assistant", "content": assistant_reply})
+        response = client.chat.completions.create(model=MODEL,messages=messages,extra_body=EXTRA_BODY,tools=registry.get_schemas())
+        message  = response.choices[0].message
+        if message.tool_calls:
+            messages.append(message)
 
-        print("Agent:", assistant_reply)
+            for call in message.tool_calls:
+                arguments = json.loads(call.function.arguments)
+                result = registry.dispatch(call.function.name, arguments)
+                messages.append({"role": "tool", "tool_call_id": call.id, "content": result,})
+
+            response = client.chat.completions.create(model=MODEL, messages=messages, tools=registry.get_schemas(),)
+            message = response.choices[0].message
+
+
+        assistant_text = message.content
+        messages.append({"role": "assistant", "content": assistant_text})
+
+        print(f"\nagent > {assistant_text}\n")
+
 
 
 
