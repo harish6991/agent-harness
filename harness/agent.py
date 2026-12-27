@@ -4,6 +4,7 @@ from dotenv import load_dotenv
 from datetime import datetime
 import json
 from harness.tools import registry
+from harness.memory import load_agents_md;
 
 load_dotenv()
 if os.getenv("KIMI_API_KEY"):
@@ -24,12 +25,33 @@ When returning code, use fenced code blocks and specify the language.
 
 You have access to five filesystem tools — read, write, list, mkdir, delete — operating on a workspace directory. Use them whenever a task involves reading, modifying, or organizing files. Paths are relative to
 the workspace root. Prefer reading and writing real files over describing them in conversation.
+
+
+The workspace contains an `AGENTS.md` file — your durable memory across sessions. It is automatically loaded into your context at the start of
+every session. Update it (using the `write` tool) when you learn something worth remembering for future sessions. Good things to write:
+- Project context: what this codebase is, what it does, who uses it
+- Conventions you've observed: code style, libraries, naming patterns
+- Decisions that have been made and the reasoning behind them
+- Gotchas: quirks, non-obvious dependencies, things that have tripped up earlier sessions
+- Active tasks: what's currently being worked on (clear when complete)
+
+When updating AGENTS.md, preserve the existing structure (the section headings). Add to the relevant section instead of replacing the whole file. If the section starts with a parenthetical hint like "(What is
+this project?)", replace the hint with real content as you fill it in.
+
 """
 
 
 
 def run():
-    messages =[{"role":"system","content":SYSTEM_PROMPT}];
+
+    agent_md = load_agents_md()
+
+    messages =[
+            {"role":"system","content":SYSTEM_PROMPT},
+            {"role":"system","content":agent_md}
+            ];
+
+
     print("Agent Ready type quit or exit or ctr+c to exit")
     while True:
         user_input = input("You: ").strip()
