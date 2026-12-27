@@ -43,7 +43,8 @@ def run():
         messages.append({"role": "user", "content": user_input})
         response = client.chat.completions.create(model=MODEL,messages=messages,extra_body=EXTRA_BODY,tools=registry.get_schemas())
         message  = response.choices[0].message
-        if message.tool_calls:
+
+        while message.tool_calls:
             messages.append(message)
 
             for call in message.tool_calls:
@@ -55,8 +56,10 @@ def run():
             message = response.choices[0].message
 
 
-        assistant_text = message.content
-        messages.append({"role": "assistant", "content": assistant_text})
+        assistant_text = message.content or ""
+
+        if assistant_text:
+            messages.append({"role": "assistant", "content": assistant_text})
 
         print(f"\nagent > {assistant_text}\n")
 
