@@ -5,6 +5,8 @@ from datetime import datetime
 import json
 from harness.tools import registry
 from harness.memory import load_agents_md;
+from harness.execution import execute_agent
+
 
 load_dotenv()
 if os.getenv("KIMI_API_KEY"):
@@ -15,6 +17,9 @@ else:
     MODEL = "gpt-4o-mini"
     EXTRA_BODY = {}
     client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
+
+
+
 
 SYSTEM_PROMPT = """
     You are a coding assistant running in a terminal, helping a developer with software engineering tasks.
@@ -86,26 +91,14 @@ def run():
             break
 
         messages.append({"role": "user", "content": user_input})
-        response = client.chat.completions.create(model=MODEL,messages=messages,extra_body=EXTRA_BODY,tools=registry.get_schemas())
-        message  = response.choices[0].message
-
-        while message.tool_calls:
-            messages.append(message)
-
-            for call in message.tool_calls:
-                arguments = json.loads(call.function.arguments)
-                result = registry.dispatch(call.function.name, arguments)
-                messages.append({"role": "tool", "tool_call_id": call.id, "content": result,})
-
-            response = client.chat.completions.create(model=MODEL, messages=messages, tools=registry.get_schemas(),)
-            message = response.choices[0].message
-
-
-        assistant_text = message.content or ""
-
-        if assistant_text:
-            messages.append({"role": "assistant", "content": assistant_text})
-
+        #Full react Dispatch loop- replaces the single-round dispatch
+        assistant_text = execute_agent(
+                        messages=messages,
+                        client=client,
+                        model=MODEL,
+                        extra_body=EXTRA_BODY,
+                        registry=registry
+                        )
         print(f"\nagent > {assistant_text}\n")
 
 
