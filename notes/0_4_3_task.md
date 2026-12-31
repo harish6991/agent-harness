@@ -1,0 +1,1 @@
+Using the attached sales.csv file, please calculate the summary statistics (count, median, and standard deviation) for every numeric column. Export the output to a file named summary.json, and install any necessary Python packages to complete the task.
